@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}NGO Monitoring Panel | TANEER{% endblock %}
+
+{% block top_bar %}{% if not logged_in %}{{ super() }}{% endif %}{% endblock %}
+{% block header %}{% if not logged_in %}{{ super() }}{% endif %}{% endblock %}
+{% block navigation %}{% if not logged_in %}{{ super() }}{% endif %}{% endblock %}
+
+{% block extra_css %}
+    <style>
+        .sidebar-icon {
+            font-size: 1.2rem;
+            width: 24px;
+        }
+        .overdue-row {
+            background-color: #d6bea1 !important;
+        }
+        .filter-tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+        .filter-tab {
+            padding: 0.5rem 1rem;
+            color: #6196e5;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-tab.active {
+            color: var(--navy);
+            border-bottom: 3px solid var(--navy);
+            margin-bottom: -1.2rem;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            width: 500px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    {% if not logged_in %}
+    <div style="min-height: 85vh; display: flex; align-items: center; justify-content: center; position: relative;" class="premium-hero">
+        <div class="premium-overlay"></div>
+        <div class="form-card" style="width: 400px; text-align: center; position: relative; z-index: 10; border-top: 5px solid var(--gold);">
+            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TANEER Logo" style="height: 60px; margin-bottom: 2rem;">
+            <h2 style="color: var(--navy); margin-bottom: 0.5rem;">NGO Login</h2>
+            <p style="font-size: 0.9rem; color: #718096; margin-bottom: 2rem;">Access limited to TANEER NGO officials.</p>
+            
+            <form method="POST">
+                <input type="hidden" name="action" value="login">
+                <div class="form-group" style="text-align: left;">
+                    <label>Department Password</label>
+                    <input type="password" name="password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Access Dashboard</button>
+            </form>
+            <a href="{{ url_for('index') }}" style="display: block; margin-top: 1.5rem; font-size: 0.8rem; color: var(--navy); font-weight: 600;">← Back to Public Portal</a>
+        </div>
+    </div>
+    {% else %}
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="background: white; padding: 4px; border-radius: 6px; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0;">
+                        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TANEER Logo" style="height: 100%; width: auto; object-fit: contain;">
+                    </div>
+                    <div>
+                        <div style="font-weight: 800; font-size: 1.2rem;">TANEER</div>
+                        <div style="font-size: 0.6rem; font-weight: 700; opacity: 0.6; text-transform: uppercase;">NGO Monitoring Panel</div>
+                    </div>
+                </div>
+            </div>
+            <ul class="sidebar-nav">
+                <li class="sidebar-item active" id="nav-dashboard">
+                    <a href="javascript:void(0)" onclick="showView('dashboard')"><i class="fa-solid fa-chart-line sidebar-icon"></i> Dashboard</a>
+                </li>
+                <li class="sidebar-item" id="nav-complaints">
+                    <a href="javascript:void(0)" onclick="showView('dashboard')"><i class="fa-solid fa-file-invoice sidebar-icon"></i> All Complaints</a>
+                </li>
+                <li class="sidebar-item" id="nav-districts">
+                    <a href="javascript:void(0)" onclick="openDistrictModal()"><i class="fa-solid fa-map-location-dot sidebar-icon"></i> District View</a>
+                </li>
+                <li class="sidebar-item" id="nav-users">
+                    <a href="javascript:void(0)" onclick="openUserModal()"><i class="fa-solid fa-users-gear sidebar-icon"></i> User Management</a>
+                </li>
+                <li class="sidebar-item" style="margin-top: auto;">
+                    <form action="{{ url_for('admin') }}" method="POST" style="margin: 0;">
+                        <input type="hidden" name="action" value="logout">
+                        <button type="submit" style="background: none; border: none; color: white; display: flex; align-items: center; gap: 1rem; padding: 1rem 2rem; width: 100%; cursor: pointer; font-family: inherit; font-size: 1rem; font-weight: 500;">
+                            <i class="fa-solid fa-right-from-bracket sidebar-icon"></i> Logout
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main style="padding: 2.5rem;">
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem;">
+                <div>
+                    <h1 style="color: var(--navy); font-size: 1.8rem;">Monitoring Dashboard</h1>
+                    <p style="color: #718096; font-size: 0.9rem;">Platform-wide overview of water body protection.</p>
+                </div>
+                <button class="btn btn-secondary" onclick="exportToPDF()">
+                    <i class="fa-solid fa-file-pdf"></i>&nbsp; Export to PDF
+                </button>
+            </header>
+
+            <!-- KPI Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-value">{{ total }}</div>
+                    <div class="kpi-label">Total Cases</div>
+                </div>
+                <div class="kpi-card" style="border-left: 4px solid var(--pending);">
+                    <div class="kpi-value text-navy">{{ pending_count }}</div>
+                    <div class="kpi-label">Pending</div>
+                </div>
+                <div class="kpi-card" style="border-left: 4px solid var(--acknowledged);">
+                    <div class="kpi-value text-gold">{{ acknowledged_count or 0 }}</div>
+                    <div class="kpi-label">Acknowledged</div>
+                </div>
+                <div class="kpi-card" style="border-left: 4px solid var(--navy);">
+                    <div class="kpi-value text-navy">{{ in_action_count or 0 }}</div>
+                    <div class="kpi-label">In Action</div>
+                </div>
+                <div class="kpi-card" style="border-left: 4px solid var(--resolved);">
+                    <div class="kpi-value" style="color: var(--resolved);">{{ resolved_count }}</div>
+                    <div class="kpi-label">Resolved</div>
+                </div>
+            </div>
+
+            <!-- Filter Tabs -->
+            <div class="filter-tabs">
+                <div class="filter-tab active" onclick="filterBy('All')">All Complaints ({{ total }})</div>
+                {% for opt in status_options %}
+                <div class="filter-tab" onclick="filterBy('{{ opt }}')">{{ opt }}</div>
+                {% endfor %}
+            </div>
+
+            <!-- Table -->
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Complaint No</th>
+                            <th>Water Body</th>
+                            <th>District</th>
+                            <th>Type</th>
+                            <th>Filed Date</th>
+                            <th>Deadline</th>
+                            <th>Days Left</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in complaints %}
+                        <tr class="complaint-row {% if c.is_overdue %}overdue-row{% endif %}" data-status="{{ c.status }}">
+                            <td style="font-weight: 700; color: var(--navy);">{{ c.complaint_number }}</td>
+                            <td>{{ c.waterbody_name }}</td>
+                            <td>{{ c.district }}</td>
+                            <td>{{ c.encroachment_type }}</td>
+                            <td>{{ c.filed_at.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ c.deadline.strftime('%d/%m/%Y') }}</td>
+                            <td class="{% if c.is_overdue %}text-danger{% endif %}" style="font-weight: 700;">
+                                {{ c.days_remaining }}
+                            </td>
+                            <td>
+                                <span class="badge badge-{{ c.status.lower().replace(' ', '-') }}">
+                                    {{ c.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-primary" 
+                                        style="padding: 0.4rem 0.8rem; text-transform: none; font-size: 0.75rem;" 
+                                        data-id="{{ c.id }}" 
+                                        data-cn="{{ c.complaint_number }}" 
+                                        data-status="{{ c.status }}" 
+                                        onclick="handleUpdateClick(this)">
+                                    Update
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Status Update Modal -->
+    <div class="modal-overlay" id="statusModal">
+        <div class="modal-content">
+            <h2 style="color: var(--navy); margin-bottom: 2rem; border-bottom: 2px solid var(--gold); padding-bottom: 0.5rem;">Update Case Status</h2>
+            <form method="POST">
+                <input type="hidden" name="action" value="update_status">
+                <input type="hidden" name="complaint_id" id="modal_id">
+                
+                <p style="font-weight: 700; margin-bottom: 1.5rem; color: #4A5568;">CASE: <span id="modal_cn" style="color: var(--navy);"></span></p>
+                
+                <div class="form-group">
+                    <label>Update Status</label>
+                    <select name="new_status" id="modal_status" required>
+                        {% for opt in status_options %}
+                        <option value="{{ opt }}">{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Remarks</label>
+                    <textarea name="remarks" rows="4" placeholder="Enter inspection details and actions taken..."></textarea>
+                </div>
+                
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">Confirm Update</button>
+                    <button type="button" class="btn btn-secondary" style="flex: 1; background: #718096;" onclick="closeModal('statusModal')">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- District View Modal -->
+    <div class="modal-overlay" id="districtModal">
+        <div class="modal-content" style="width: 600px;">
+            <h2 style="color: var(--navy); margin-bottom: 1.5rem; border-bottom: 2px solid var(--gold); padding-bottom: 0.5rem;">District-Wise Statistics</h2>
+            <div style="text-align: center; padding: 1.5rem 0;">
+                <p style="font-size: 0.9rem; color: #718096;">NGO Monitoring view for different operational regions.</p>
+            </div>
+            <button class="btn btn-primary" style="width: 100%; margin-top: 2rem;" onclick="closeModal('districtModal')">Close</button>
+        </div>
+    </div>
+
+    <!-- User Management Modal -->
+    <div class="modal-overlay" id="userModal">
+        <div class="modal-content">
+            <h2 style="color: var(--navy); margin-bottom: 1.5rem; border-bottom: 2px solid var(--gold); padding-bottom: 0.5rem;">User Management</h2>
+            <div style="text-align: center; padding: 2rem 0;">
+                <i class="fa-solid fa-user-shield" style="font-size: 3rem; color: var(--gold); margin-bottom: 1rem;"></i>
+                <p>User management and access control settings are currently limited to NGO Director roles.</p>
+                <p style="font-size: 0.8rem; opacity: 0.7; margin-top: 1rem;">Contact TANEER IT for new account creation.</p>
+            </div>
+            <button class="btn btn-primary" style="width: 100%; margin-top: 1rem;" onclick="closeModal('userModal')">Dismiss</button>
+        </div>
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+    {% if logged_in %}
+    <script>
+        function handleUpdateClick(btn) {
+            openStatusModal(btn.dataset.id, btn.dataset.cn, btn.dataset.status);
+        }
+
+        function openStatusModal(id, cn, status) {
+            document.getElementById('modal_id').value = id;
+            document.getElementById('modal_cn').innerText = cn;
+            document.getElementById('modal_status').value = status;
+            document.getElementById('statusModal').style.display = 'flex';
+        }
+
+        function openDistrictModal() {
+            document.getElementById('districtModal').style.display = 'flex';
+        }
+
+        function openUserModal() {
+            document.getElementById('userModal').style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId || 'statusModal').style.display = 'none';
+        }
+
+        function showView(view) {
+            const items = document.querySelectorAll('.sidebar-item');
+            items.forEach(item => item.classList.remove('active'));
+            if (view === 'dashboard') {
+                document.getElementById('nav-dashboard').classList.add('active');
+            }
+        }
+
+        function filterBy(status) {
+            const tabs = document.querySelectorAll('.filter-tab');
+            tabs.forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.innerText.includes(status)) {
+                    tab.classList.add('active');
+                }
+            });
+
+            const rows = document.querySelectorAll('.complaint-row');
+            rows.forEach(row => {
+                if (status === 'All' || row.dataset.status === status) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function exportToPDF() {
+            window.print();
+        }
+    </script>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,953 @@
+{% extends "base.html" %}
+{% block title %}Live Impact Dashboard | TANEER{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════
+   IMPACT DASHBOARD STYLES
+   ═══════════════════════════════════════ */
+
+/* ── Header Bar ── */
+.impact-header {
+    background: linear-gradient(135deg, #001A4D 0%, #003087 60%, #00408F 100%);
+    padding: 2rem 0;
+    color: #fff;
+    position: relative;
+}
+.impact-header .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.impact-title {
+    font-family: var(--font-heading);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+}
+.impact-title span {
+    color: var(--gold);
+}
+.live-clock {
+    font-family: 'Inter', monospace;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    background: rgba(255,255,255,0.08);
+    padding: 0.5rem 1.2rem;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.live-clock .pulse-dot {
+    width: 8px; height: 8px;
+    background: #38A169;
+    border-radius: 50%;
+    animation: livePulse 1.5s infinite;
+}
+.accent-line {
+    height: 3px;
+    background: linear-gradient(90deg, var(--gold), #003087, var(--gold));
+}
+
+/* ── Metric Cards ── */
+.impact-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    padding: 2.5rem 0;
+}
+.impact-metric-card {
+    background: #fff;
+    border: 1px solid var(--border-color);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    border-top: 4px solid var(--navy);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    position: relative;
+}
+.impact-metric-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 30px rgba(0,48,135,0.1);
+}
+.impact-metric-card .metric-icon {
+    font-size: 1.6rem;
+    color: var(--navy);
+    margin-bottom: 0.8rem;
+    opacity: 0.7;
+}
+.impact-metric-card .metric-value {
+    font-family: var(--font-heading);
+    font-size: 2.8rem;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+.impact-metric-card .metric-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #718096;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.impact-metric-card.card-resolved { border-top-color: var(--resolved); }
+.impact-metric-card.card-resolved .metric-value { color: var(--resolved); }
+.impact-metric-card.card-rate { border-top-color: var(--gold); }
+.impact-metric-card.card-rate .metric-value { color: var(--gold); }
+.impact-metric-card.card-overdue { border-top-color: var(--pending); }
+.impact-metric-card.card-overdue .metric-value { color: var(--pending); }
+
+.overdue-alert {
+    display: inline-block;
+    background: #FED7D7;
+    color: var(--pending);
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 2px 10px;
+    border-radius: 50px;
+    margin-top: 6px;
+    animation: overdueFlash 2s infinite;
+    text-transform: uppercase;
+}
+
+/* ── Two Column Layout ── */
+.impact-columns {
+    display: grid;
+    grid-template-columns: 60% 40%;
+    gap: 2rem;
+    padding: 2rem 0;
+}
+
+/* ── District Panel ── */
+.panel {
+    background: #fff;
+    border: 1px solid var(--border-color);
+    padding: 1.8rem;
+}
+.panel-title {
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.panel-title i {
+    color: var(--gold);
+}
+
+.district-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.district-chip {
+    background: var(--light-gray);
+    border: 1px solid var(--border-color);
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #2D3748;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 4px;
+    user-select: none;
+}
+.district-chip:hover {
+    background: #EBF0F7;
+    border-color: var(--navy);
+    color: var(--navy);
+}
+.district-chip.active {
+    background: var(--navy);
+    color: #fff;
+    border-color: var(--navy);
+}
+
+.district-info-card {
+    display: none;
+    margin-top: 1.2rem;
+    padding: 1.2rem 1.5rem;
+    background: linear-gradient(135deg, #F7FAFC, #EBF4FF);
+    border: 1px solid #BEE3F8;
+    border-left: 4px solid var(--navy);
+    animation: fadeSlideIn 0.3s ease;
+}
+.district-info-card.show { display: block; }
+.district-info-card h4 {
+    font-family: var(--font-heading);
+    color: var(--navy);
+    margin-bottom: 0.6rem;
+    font-size: 1.1rem;
+}
+.district-info-stats {
+    display: flex;
+    gap: 2rem;
+}
+.district-info-stats .di-stat {
+    text-align: center;
+}
+.district-info-stats .di-stat .di-num {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--navy);
+}
+.district-info-stats .di-stat .di-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #718096;
+    text-transform: uppercase;
+}
+
+/* ── Activity Feed ── */
+.activity-feed {
+    max-height: 520px;
+    overflow-y: auto;
+}
+.activity-feed::-webkit-scrollbar { width: 4px; }
+.activity-feed::-webkit-scrollbar-thumb { background: #CBD5E0; border-radius: 4px; }
+
+.activity-item {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.activity-item:last-child { border-bottom: none; }
+.activity-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.activity-cn {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--navy);
+}
+.activity-time {
+    font-size: 0.75rem;
+    color: #A0AEC0;
+    font-weight: 500;
+}
+.activity-body {
+    font-size: 0.85rem;
+    color: #4A5568;
+}
+.activity-body .wb-name { font-weight: 600; color: #2D3748; }
+
+.status-badge-sm {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-radius: 3px;
+}
+.sb-pending { background: #FED7D7; color: #E53E3E; }
+.sb-acknowledged { background: #FEEBC8; color: #DD6B20; }
+.sb-in-action { background: #BEE3F8; color: #003087; }
+.sb-resolved { background: #C6F6D5; color: #38A169; }
+.sb-rejected { background: #E2E8F0; color: #718096; }
+.sb-reopened { background: #E9D8FD; color: #805AD5; }
+
+/* ── Bottom Two-Panel Section ── */
+.impact-bottom-panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    padding: 2rem 0;
+}
+
+/* ── Progress Bars (Top Districts) ── */
+.top-district-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+.top-district-row .td-name {
+    width: 130px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #2D3748;
+    text-align: right;
+    flex-shrink: 0;
+}
+.top-district-row .td-bar-wrap {
+    flex: 1;
+    height: 22px;
+    background: var(--light-gray);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.top-district-row .td-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--navy), #0050B3);
+    border-radius: 3px;
+    width: 0;
+    transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.top-district-row .td-count {
+    width: 40px;
+    font-family: var(--font-heading);
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--navy);
+    flex-shrink: 0;
+}
+
+/* ── Chart Container ── */
+.chart-container {
+    position: relative;
+    height: 320px;
+}
+
+/* ── Impact Statement ── */
+.impact-statement {
+    background: linear-gradient(135deg, #001A4D 0%, #003087 60%, #00408F 100%);
+    color: #fff;
+    text-align: center;
+    padding: 4rem 2rem;
+    margin-top: 2rem;
+}
+.impact-statement p {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.7;
+    max-width: 900px;
+    margin: 0 auto;
+}
+.impact-statement .highlight {
+    color: var(--gold);
+    font-weight: 800;
+    font-size: 1.7rem;
+}
+
+/* ── Animations ── */
+@keyframes livePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+}
+@keyframes overdueFlash {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+@keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Responsive ── */
+@media (max-width: 992px) {
+    .impact-metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .impact-columns {
+        grid-template-columns: 1fr;
+    }
+    .impact-bottom-panels {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .impact-header .container {
+        flex-direction: column;
+        gap: 12px;
+        text-align: center;
+    }
+    .impact-title { font-size: 1.5rem; }
+    .live-clock { font-size: 0.9rem; }
+    .impact-metrics {
+        grid-template-columns: 1fr;
+    }
+    .impact-columns {
+        grid-template-columns: 1fr;
+    }
+    .impact-bottom-panels {
+        grid-template-columns: 1fr;
+    }
+    .district-info-stats {
+        flex-direction: column;
+        gap: 0.8rem;
+    }
+    .impact-statement p { font-size: 1.15rem; }
+    .impact-statement .highlight { font-size: 1.3rem; }
+    .top-district-row .td-name { width: 90px; font-size: 0.78rem; }
+}
+
+@media (max-width: 400px) {
+    .impact-title { font-size: 1.2rem; }
+    .impact-metric-card .metric-value { font-size: 2rem; }
+}
+/* ── Map Section ── */
+.map-card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    padding: 20px;
+    margin-bottom: 24px;
+}
+.map-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+.map-title {
+    color: #003087;
+    font-weight: 800;
+    font-size: 18px;
+}
+.map-toggles {
+    display: flex;
+    gap: 10px;
+}
+.map-toggle-btn {
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+}
+.map-toggle-btn.active {
+    background: #003087;
+    color: #fff;
+}
+.map-toggle-btn.inactive {
+    background: #f0f0f0;
+    color: #003087;
+}
+#taneer-map {
+    height: 420px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+/* Leaflet Legend Styling */
+.legend {
+    padding: 10px 14px;
+    background: white;
+    box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    border-radius: 8px;
+    line-height: 24px;
+    color: #333;
+}
+.legend i {
+    width: 14px;
+    height: 14px;
+    float: left;
+    margin-right: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+}
+.locate-btn {
+    background: white;
+    width: 34px;
+    height: 34px;
+    line-height: 34px;
+    text-align: center;
+    border-radius: 4px;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+    cursor: pointer;
+    font-size: 16px;
+    color: #003087;
+}
+.locate-btn:hover { background: #f4f4f4; }
+
+/* Map Popups */
+.leaflet-popup-content-wrap { border-radius: 12px; }
+.map-popup-title { color: #003087; font-weight: 800; margin-bottom: 5px; }
+.map-popup-row { margin-bottom: 3px; font-size: 13px; }
+.map-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.map-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #003087;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 12px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ═══ IMPACT HEADER ═══ -->
+<div class="impact-header">
+    <div class="container">
+        <div class="impact-title">Live <span>Impact</span> Dashboard</div>
+        <div class="live-clock" id="live-clock">
+            <span class="pulse-dot"></span>
+            <span id="clock-display">--</span>
+        </div>
+    </div>
+</div>
+<div class="accent-line"></div>
+
+<div class="container">
+
+    <!-- ═══ METRIC CARDS ═══ -->
+    <div class="impact-metrics">
+        <div class="impact-metric-card">
+            <div class="metric-icon"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="metric-value" data-target="{{ total }}">0</div>
+            <div class="metric-label">Total Complaints Filed</div>
+        </div>
+        <div class="impact-metric-card card-resolved">
+            <div class="metric-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="metric-value" data-target="{{ resolved }}">0</div>
+            <div class="metric-label">Resolved Complaints</div>
+        </div>
+        <div class="impact-metric-card card-rate">
+            <div class="metric-icon"><i class="fa-solid fa-chart-pie"></i></div>
+            <div class="metric-value" data-target="{{ resolution_rate }}" data-suffix="%">0</div>
+            <div class="metric-label">Resolution Rate</div>
+        </div>
+        <div class="impact-metric-card card-overdue">
+            <div class="metric-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="metric-value" data-target="{{ overdue }}">0</div>
+            <div class="metric-label">Overdue Cases</div>
+            {% if overdue > 0 %}
+            <span class="overdue-alert"><i class="fa-solid fa-bell"></i> Action Needed</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ═══ LIVE MAP SECTION ═══ -->
+    <div class="map-card">
+        <div class="map-header">
+            <div class="map-title">Live Complaint Map</div>
+            <div class="map-toggles">
+                <button id="pin-view-btn" class="map-toggle-btn active" onclick="switchMapView('pins')">Pin View</button>
+                <button id="heat-view-btn" class="map-toggle-btn inactive" onclick="switchMapView('heat')">Heatmap</button>
+            </div>
+        </div>
+        <div id="taneer-map"></div>
+    </div>
+
+    <!-- Hidden Data Storage -->
+    <div id="complaints-data" style="display: none;">{{ complaints_json|safe }}</div>
+
+    <!-- ═══ TWO COLUMN LAYOUT ═══ -->
+    <div class="impact-columns">
+        <!-- LEFT — District Overview -->
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-map-location-dot"></i> District Overview</div>
+            <div class="district-grid" id="district-grid">
+                {% for d in districts %}
+                <div class="district-chip" data-district="{{ d }}" onclick="selectDistrict(this, '{{ d }}')">{{ d }}</div>
+                {% endfor %}
+            </div>
+            <div class="district-info-card" id="district-info-card">
+                <h4 id="di-district-name">—</h4>
+                <div class="district-info-stats">
+                    <div class="di-stat">
+                        <div class="di-num" id="di-total">—</div>
+                        <div class="di-label">Complaints</div>
+                    </div>
+                    <div class="di-stat">
+                        <div class="di-num" id="di-resolved">—</div>
+                        <div class="di-label">Resolved</div>
+                    </div>
+                    <div class="di-stat">
+                        <div class="di-num" id="di-pending">—</div>
+                        <div class="di-label">Pending</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT — Recent Activity -->
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</div>
+            <div class="activity-feed" id="activity-feed">
+                {% for c in recent %}
+                <div class="activity-item">
+                    <div class="activity-top">
+                        <span class="activity-cn">{{ c.complaint_number }}</span>
+                        <span class="activity-time" data-filed="{{ c.filed_at.isoformat() }}"></span>
+                    </div>
+                    <div class="activity-body">
+                        <span class="wb-name">{{ c.waterbody_name }}</span> — {{ c.district }}
+                    </div>
+                    <div>
+                        {% set st_class = c.status.lower().replace(' ', '-') %}
+                        <span class="status-badge-sm sb-{{ st_class }}">{{ c.status }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+                {% if not recent %}
+                <p style="color:#A0AEC0; text-align:center; padding:2rem 0;">No complaints filed yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ BOTTOM PANELS ═══ -->
+    <div class="impact-bottom-panels">
+        <!-- LEFT — Top Districts Progress Bars -->
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-ranking-star"></i> Top Districts by Complaints</div>
+            <div id="top-districts-bars"></div>
+            {% if total == 0 %}
+            <p style="color:#A0AEC0; text-align:center; padding:2rem 0;">No data available yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- RIGHT — Monthly Trend Chart -->
+        <div class="panel">
+            <div class="panel-title"><i class="fa-solid fa-chart-column"></i> Monthly Filing Trend</div>
+            <div class="chart-container">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ IMPACT STATEMENT ═══ -->
+<div class="impact-statement">
+    <p>
+        Together, we have protected <span class="highlight">{{ unique_waterbodies }}</span> water bodies
+        across <span class="highlight">{{ unique_districts }}</span> districts
+        with the support of <span class="highlight">{{ unique_reporters }}</span> citizen reporters.
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    /* ── Live Clock ── */
+    function updateClock() {
+        const now = new Date();
+        const opts = { weekday:'short', year:'numeric', month:'short', day:'numeric',
+                       hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true };
+        document.getElementById('clock-display').textContent = now.toLocaleString('en-IN', opts);
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    /* ── Counter Animation ── */
+    function animateCounters() {
+        document.querySelectorAll('.metric-value[data-target]').forEach(el => {
+            const target = parseFloat(el.getAttribute('data-target'));
+            const suffix = el.getAttribute('data-suffix') || '';
+            const duration = 2000;
+            const start = performance.now();
+            const isFloat = suffix === '%';
+
+            function step(now) {
+                const elapsed = now - start;
+                const progress = Math.min(elapsed / duration, 1);
+                // ease-out cubic
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const current = target * ease;
+                el.textContent = (isFloat ? current.toFixed(1) : Math.floor(current)) + suffix;
+                if (progress < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        });
+    }
+    animateCounters();
+
+    /* ── Relative Time ── */
+    function relativeTime(dateStr) {
+        const filed = new Date(dateStr);
+        const diff = (Date.now() - filed.getTime()) / 1000;
+        if (diff < 60) return 'just now';
+        if (diff < 3600) return Math.floor(diff / 60) + ' min ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + ' hours ago';
+        if (diff < 2592000) return Math.floor(diff / 86400) + ' days ago';
+        return Math.floor(diff / 2592000) + ' months ago';
+    }
+    document.querySelectorAll('.activity-time[data-filed]').forEach(el => {
+        el.textContent = relativeTime(el.getAttribute('data-filed'));
+    });
+
+    /* ── District Selection ── */
+    const districtStats = {{ district_stats_json|safe }};
+    window.selectDistrict = function(chip, name) {
+        document.querySelectorAll('.district-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        const card = document.getElementById('district-info-card');
+        const data = districtStats[name];
+        document.getElementById('di-district-name').textContent = name;
+        if (data) {
+            document.getElementById('di-total').textContent = data.total;
+            document.getElementById('di-resolved').textContent = data.resolved;
+            document.getElementById('di-pending').textContent = data.pending;
+        } else {
+            document.getElementById('di-total').textContent = '0';
+            document.getElementById('di-resolved').textContent = '0';
+            document.getElementById('di-pending').textContent = '0';
+        }
+        card.classList.add('show');
+    };
+
+    /* ── Top Districts Progress Bars ── */
+    const topLabels = {{ top_district_labels|safe }};
+    const topValues = {{ top_district_values|safe }};
+    const maxVal = Math.max(...topValues, 1);
+    const barsContainer = document.getElementById('top-districts-bars');
+
+    topLabels.forEach((name, i) => {
+        const pct = (topValues[i] / maxVal) * 100;
+        const row = document.createElement('div');
+        row.className = 'top-district-row';
+        row.innerHTML = `
+            <span class="td-name">${name}</span>
+            <div class="td-bar-wrap"><div class="td-bar" data-width="${pct}%"></div></div>
+            <span class="td-count">${topValues[i]}</span>
+        `;
+        barsContainer.appendChild(row);
+    });
+
+    // Animate bars after a short delay
+    setTimeout(() => {
+        document.querySelectorAll('.td-bar').forEach(bar => {
+            bar.style.width = bar.getAttribute('data-width');
+        });
+    }, 300);
+
+    /* ── Monthly Trend Chart ── */
+    const monthLabels = {{ month_labels|safe }};
+    const monthValues = {{ month_values|safe }};
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: monthLabels,
+            datasets: [{
+                label: 'Complaints Filed',
+                data: monthValues,
+                backgroundColor: 'rgba(0, 48, 135, 0.75)',
+                borderColor: '#003087',
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, font: { family: 'Inter', weight: '600' } },
+                    grid: { color: 'rgba(0,0,0,0.05)' }
+                },
+                x: {
+                    ticks: { font: { family: 'Inter', weight: '600' } },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+
+    /* ── Auto-refresh Activity Feed every 30s ── */
+    setInterval(async () => {
+        try {
+            const resp = await fetch('/api/stats');
+            if (!resp.ok) return;
+            const data = await resp.json();
+            
+            // 1. Update activity feed
+            const feed = document.getElementById('activity-feed');
+            if (data.recent && data.recent.length > 0) {
+                feed.innerHTML = data.recent.map(c => {
+                    const stClass = c.status.toLowerCase().replace(/ /g, '-');
+                    return `
+                        <div class="activity-item">
+                            <div class="activity-top">
+                                <span class="activity-cn">${c.complaint_number}</span>
+                                <span class="activity-time" data-filed="${c.filed_at}">${relativeTime(c.filed_at)}</span>
+                            </div>
+                            <div class="activity-body">
+                                <span class="wb-name">${c.waterbody_name}</span> — ${c.district}
+                            </div>
+                            <div>
+                                <span class="status-badge-sm sb-${stClass}">${c.status}</span>
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+            
+            // 2. Refresh times again just in case
+            document.querySelectorAll('.activity-time[data-filed]').forEach(el => {
+                el.textContent = relativeTime(el.getAttribute('data-filed'));
+            });
+        } catch(e) { /* silent */ }
+    }, 30000);
+
+    /* ── Interactive Map Implementation ── */
+    const districtCoords = {
+        "Chennai": [13.0827, 80.2707], "Coimbatore": [11.0168, 76.9558], "Madurai": [9.9252, 78.1198],
+        "Tiruchirappalli": [10.7905, 78.7047], "Salem": [11.6643, 78.1460], "Erode": [11.3410, 77.7172],
+        "Tirunelveli": [8.7139, 77.7567], "Vellore": [12.9165, 79.1325], "Thanjavur": [10.7870, 79.1378],
+        "Kancheepuram": [12.8342, 79.7036], "Tiruppur": [11.1085, 77.3411], "Dindigul": [10.3673, 77.9803],
+        "Cuddalore": [11.7480, 79.7714], "Nagapattinam": [10.7672, 79.8449], "Kanyakumari": [8.0883, 77.5385],
+        "Thoothukudi": [8.7642, 78.1348], "Virudhunagar": [9.5851, 77.9624], "Ramanathapuram": [9.3639, 78.8395],
+        "Sivaganga": [9.8473, 78.4807], "Pudukkottai": [10.3797, 78.8208], "Karur": [10.9601, 78.0766],
+        "Namakkal": [11.2189, 78.1674], "Dharmapuri": [12.1211, 78.1582], "Krishnagiri": [12.5186, 78.2137],
+        "Perambalur": [11.2333, 78.8833], "Ariyalur": [11.1400, 79.0800], "Villupuram": [11.9401, 79.4861],
+        "Kallakurichi": [11.7396, 78.9620], "Ranipet": [12.9229, 79.3327], "Tirupattur": [12.4956, 78.5626], "Tirupathur": [12.4956, 78.5626],
+        "Chengalpattu": [12.6922, 79.9897], "Mayiladuthurai": [11.1025, 79.6513], "Tiruvarur": [10.7731, 79.6367],
+        "Nilgiris": [11.4916, 76.7337], "Theni": [10.0104, 77.4770], "Tenkasi": [8.9597, 77.3151],
+        "Tiruvannamalai": [12.2253, 79.0747], "Tiruvallur": [13.1437, 79.9088], "Viluppuram": [11.9401, 79.4861]
+    };
+
+    const statusColors = {
+        "Pending": "#e74c3c", "Acknowledged": "#f39c12", "In Action": "#2980b9",
+        "Resolved": "#27ae60", "Rejected": "#95a5a6", "Reopened": "#8e44ad"
+    };
+
+    const complaints = JSON.parse(document.getElementById('complaints-data').innerText);
+
+    // Initialize Map
+    const map = L.map('taneer-map').setView([11.1271, 78.6569], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: 'TANEER NGO Platform'
+    }).addTo(map);
+
+    const pinsLayer = L.layerGroup();
+    const heatLayer = L.layerGroup();
+
+    function addPinMarkers() {
+        complaints.forEach(c => {
+            const coords = districtCoords[c.district];
+            if (coords) {
+                // Jitter slightly to avoid overlapping
+                const jitterLat = (Math.random() - 0.5) * 0.1;
+                const jitterLng = (Math.random() - 0.5) * 0.1;
+                const marker = L.circleMarker([coords[0] + jitterLat, coords[1] + jitterLng], {
+                    radius: 10,
+                    fillColor: statusColors[c.status] || '#95a5a6',
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.85
+                });
+
+                const popupHTML = `
+                    <div class="map-popup-title">${c.id}</div>
+                    <div class="map-popup-row"><strong>${c.waterbody}</strong></div>
+                    <div class="map-popup-row">📍 ${c.district}</div>
+                    <div class="map-popup-row">🛠️ ${c.type}</div>
+                    <div class="map-popup-row"><span class="map-badge" style="background:${statusColors[c.status]}">${c.status}</span></div>
+                    <div class="map-popup-row">⏰ ${c.days} days left</div>
+                    <a href="/track/${c.id}" class="map-link">TRACK COMPLAINT →</a>
+                `;
+                marker.bindPopup(popupHTML);
+                pinsLayer.addLayer(marker);
+            }
+        });
+    }
+
+    function addHeatmapCircles() {
+        const counts = {};
+        complaints.forEach(c => { counts[c.district] = (counts[c.district] || 0) + 1; });
+
+        Object.keys(counts).forEach(dist => {
+            const coords = districtCoords[dist];
+            const count = counts[dist];
+            if (coords) {
+                let color = '#003087';
+                if (count <= 3) color = '#C8A84B';
+                else if (count <= 7) color = '#E67E22';
+
+                const radius = Math.min(Math.max(count * 8000, 12000), 50000);
+                const circle = L.circle(coords, {
+                    radius: radius,
+                    color: '#003087',
+                    weight: 1.5,
+                    fillColor: color,
+                    fillOpacity: 0.5
+                });
+                circle.bindTooltip(`${dist}: ${count} Complaints`);
+                heatLayer.addLayer(circle);
+            }
+        });
+    }
+
+    // Init Layers
+    addPinMarkers();
+    addHeatmapCircles();
+    map.addLayer(pinsLayer);
+
+    // Toggle Logic
+    window.switchMapView = function(mode) {
+        if (mode === 'pins') {
+            map.removeLayer(heatLayer);
+            map.addLayer(pinsLayer);
+            document.getElementById('pin-view-btn').className = 'map-toggle-btn active';
+            document.getElementById('heat-view-btn').className = 'map-toggle-btn inactive';
+        } else {
+            map.removeLayer(pinsLayer);
+            map.addLayer(heatLayer);
+            document.getElementById('heat-view-btn').className = 'map-toggle-btn active';
+            document.getElementById('pin-view-btn').className = 'map-toggle-btn inactive';
+        }
+    };
+
+    // Legend
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function() {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML += '<strong>Status</strong><br>';
+        div.innerHTML += '<i style="background:#e74c3c"></i> Pending<br>';
+        div.innerHTML += '<i style="background:#f39c12"></i> Acknowledged<br>';
+        div.innerHTML += '<i style="background:#2980b9"></i> In Action<br>';
+        div.innerHTML += '<i style="background:#27ae60"></i> Resolved<br>';
+        return div;
+    };
+    legend.addTo(map);
+
+    // Locate Button
+    const LocateControl = L.Control.extend({
+        options: { position: 'topright' },
+        onAdd: function() {
+            const div = L.DomUtil.create('div', 'locate-btn');
+            div.innerHTML = '📍';
+            div.title = 'Locate Me';
+            div.onclick = function() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(pos => {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        map.flyTo([lat, lng], 13);
+                        L.marker([lat, lng]).addTo(map).bindPopup("Your Location").openPopup();
+                    });
+                }
+            };
+            return div;
+        }
+    });
+    map.addControl(new LocateControl());
+
+})();
+</script>
+{% endblock %}

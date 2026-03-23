@@ -1,0 +1,694 @@
+{% extends "base.html" %}
+
+{% block title %}Track Complaint | TANEER{% endblock %}
+
+{% block extra_css %}
+    <style>
+        /* Fade-in Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .results-container {
+            animation: fadeIn 0.6s ease-out forwards;
+            margin-top: 3rem;
+            display: none; /* Controlled by Jinja2 logic below */
+        }
+
+        /* Controlled by inline style in HTML */
+
+        .premium-hero {
+            height: 250px; /* Reduced height */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .premium-overlay {
+            background: rgba(0, 26, 77, 0.6); /* Increased opacity */
+        }
+
+        .stats-strip {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            margin-top: -1.5rem;
+            position: relative;
+            z-index: 11;
+        }
+        .stat-pill {
+            background: white;
+            padding: 0.6rem 1.5rem;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--navy);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid var(--border-color);
+        }
+        .stat-pill i { color: var(--gold); }
+
+        .search-container {
+            max-width: 700px; /* Wider search box */
+            margin: 2rem auto 4rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        .search-card {
+            background: white;
+            padding: 8px; /* Tighter padding for the box itself */
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+            display: flex;
+            gap: 8px;
+            border: 2px solid transparent;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .search-card:focus-within {
+            border-color: var(--navy);
+            box-shadow: 0 20px 40px rgba(0,48,135,0.15);
+        }
+        .search-card.valid { border-color: #38A169; }
+        .search-card.invalid { border-color: #E53E3E; animation: shake 0.5s; }
+
+        .search-input-wrap {
+            flex: 1;
+            position: relative;
+        }
+        .search-card input {
+            width: 100%;
+            padding: 16px 20px; /* Larger padding */
+            font-size: 16px;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-weight: 600;
+            color: var(--navy);
+        }
+        .search-card input::placeholder { color: #A0AEC0; font-weight: 500; }
+        
+        .valid-icon {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #38A169;
+            display: none;
+        }
+        .search-card.valid .valid-icon { display: block; }
+
+        .btn-track {
+            background: var(--gold);
+            color: var(--navy);
+            border: none;
+            padding: 0 30px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.3s;
+        }
+        .btn-track:hover {
+            background: #d4af37;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(184, 134, 11, 0.3);
+        }
+
+        /* Step Hints */
+        .step-hints {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 1.5rem;
+            padding: 0 1rem;
+        }
+        .hint-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #718096;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .hint-num {
+            width: 22px;
+            height: 22px;
+            background: var(--navy);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 800;
+        }
+        .hint-item i { font-size: 0.9rem; opacity: 0.6; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        /* Recent Activity Section */
+        .recent-section {
+            margin-top: 5rem;
+            padding-bottom: 5rem;
+        }
+        .recent-title {
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--navy);
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+        .recent-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+        .recent-card {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 1.2rem;
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+        .recent-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+            border-color: var(--navy);
+        }
+        .recent-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--navy);
+            margin-bottom: 4px;
+        }
+        .recent-card .loc {
+            font-size: 0.8rem;
+            color: #718096;
+            margin-bottom: 12px;
+        }
+        .recent-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border-color);
+            padding-top: 10px;
+        }
+        .recent-date { font-size: 0.75rem; font-weight: 600; color: #718096; }
+        .res-badge {
+            background: #C6F6D5;
+            color: #2F855A;
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        /* Section 1: Summary Card */
+        .result-card {
+            background: white;
+            border: 1px solid #E2E8F0;
+            padding: 3rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+        }
+
+        .complaint-no-large {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--navy);
+            font-family: var(--font-heading);
+            margin-bottom: 1.5rem;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+            padding: 2rem 0;
+            border-top: 1px solid #F0F4F8;
+            border-bottom: 1px solid #F0F4F8;
+        }
+
+        .summary-item label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #718096;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary-item span {
+            font-weight: 600;
+            color: #2D3748;
+        }
+
+        /* Section 2: Progress Bar */
+        .progress-section {
+            padding: 3rem 0;
+        }
+
+        .progress-container {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .progress-container::before {
+            content: '';
+            position: absolute;
+            top: 25px;
+            left: 10%;
+            right: 10%;
+            height: 4px;
+            background: #E2E8F0;
+            z-index: 1;
+        }
+
+        .step-item {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            flex: 1;
+        }
+
+        .step-circle {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #EDF2F7;
+            border: 4px solid white;
+            margin: 0 auto 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: #A0AEC0;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .step-item.completed .step-circle {
+            background: var(--navy);
+            color: white;
+        }
+
+        .step-item.current .step-circle {
+            background: var(--gold);
+            color: white;
+            box-shadow: 0 0 0 6px rgba(184, 134, 11, 0.1);
+        }
+
+        .step-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #718096;
+        }
+
+        .step-item.completed .step-label, 
+        .step-item.current .step-label {
+            color: var(--navy);
+        }
+
+        /* Section 3: Countdown Timer */
+        .timer-section {
+            background: #F8FAFC;
+            padding: 2.5rem;
+            border-radius: 8px;
+            margin: 2rem 0;
+            text-align: center;
+        }
+
+        .timer-grid {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .timer-box {
+            background: var(--navy);
+            width: 90px;
+            padding: 1.5rem 0.5rem;
+            border-radius: 8px;
+            border-bottom: 4px solid var(--gold);
+        }
+
+        .timer-num {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--gold);
+            display: block;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .timer-label {
+            font-size: 0.65rem;
+            color: white;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        /* Section 4: NGO Officer Remarks */
+        .remarks-container {
+            background: #EBF8FF;
+            border-left: 5px solid #3182CE;
+            padding: 2rem;
+            border-radius: 0 8px 8px 0;
+            margin-top: 2rem;
+        }
+
+        .remarks-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            color: #2B6CB0;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        /* Section 5: Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 3rem;
+            justify-content: center;
+        }
+
+        .btn-whatsapp {
+            background: #25D366;
+            color: white;
+        }
+        .btn-whatsapp:hover {
+            background: #128C7E;
+            color: white;
+        }
+
+        /* Error Card */
+        .error-card {
+            background: white;
+            border-top: 5px solid #E53E3E;
+            padding: 4rem 2rem;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(229, 62, 62, 0.1);
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <header class="premium-hero">
+        <div class="premium-overlay"></div>
+        <div class="container">
+            <h1>Track Your Complaint</h1>
+            <p>Enter your complaint reference number for live updates</p>
+        </div>
+    </header>
+
+    <div class="stats-strip">
+        <div class="stat-pill">
+            <i class="fa-solid fa-bolt"></i>
+            <span>{{ tracked_today }} Tracking Sessions Today</span>
+        </div>
+        <div class="stat-pill">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>{{ total_resolved }} Total Resolved</span>
+        </div>
+        <div class="stat-pill">
+            <i class="fa-solid fa-chart-line"></i>
+            <span>{{ success_rate }}% Success Rate</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="search-container">
+            <form action="{{ url_for('track_search') }}" method="POST" class="search-card" id="track-form">
+                <div class="search-input-wrap">
+                    <input type="text" name="complaint_number" id="complaint_input" value="{{ query }}" placeholder="TN-WB-YYYY-NNNN" maxlength="15" required autocomplete="off">
+                    <i class="fa-solid fa-circle-check valid-icon"></i>
+                </div>
+                <button type="submit" class="btn-track">Track Status</button>
+            </form>
+
+            <div class="step-hints">
+                <div class="hint-item">
+                    <div class="hint-num">1</div>
+                    <span>Enter Complaint ID <i class="fa-solid fa-magnifying-glass"></i></span>
+                </div>
+                <div class="hint-item">
+                    <div class="hint-num">2</div>
+                    <span>Click Track Status <i class="fa-solid fa-mouse-pointer"></i></span>
+                </div>
+                <div class="hint-item">
+                    <div class="hint-num">3</div>
+                    <span>View Live Updates <i class="fa-solid fa-chart-bar"></i></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-container" style="{% if complaint or query %}display: block;{% else %}display: none;{% endif %}">
+            {% if complaint %}
+                <div class="result-card">
+                    <!-- Section 1: Summary -->
+                    <div style="text-align: center; margin-bottom: 3rem;">
+                        <span style="font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-size: 0.8rem;">Official Reference</span>
+                        <h2 class="complaint-no-large">{{ complaint.complaint_number }}</h2>
+                    </div>
+
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <label>Water Body</label>
+                            <span>{{ complaint.waterbody_name }}</span>
+                        </div>
+                        <div class="summary-item">
+                            <label>District</label>
+                            <span>{{ complaint.district }}</span>
+                        </div>
+                        <div class="summary-item">
+                            <label>Encroachment Type</label>
+                            <span>{{ complaint.encroachment_type }}</span>
+                        </div>
+                        <div class="summary-item">
+                            <label>Filed On</label>
+                            <span>{{ complaint.filed_at.strftime('%d %b %Y') }}</span>
+                        </div>
+                        <div class="summary-item">
+                            <label>Reporter</label>
+                            <span>{{ complaint.complainant_name[:3] }}***</span>
+                        </div>
+                        <div class="summary-item">
+                            <label>Village / Taluk</label>
+                            <span>{{ complaint.village }}, {{ complaint.taluk }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Progress Bar -->
+                    <div class="progress-section">
+                        <h3 style="text-align: center; margin-bottom: 3.5rem; color: var(--navy); font-size: 1.5rem;">Current Resolution Status</h3>
+                        <div class="progress-container">
+                            {% set status_map = {'Pending': 0, 'Acknowledged': 1, 'In Action': 2, 'Resolved': 3} %}
+                            {% set current_idx = status_map.get(complaint.status, 0) %}
+                            
+                            <div class="step-item {% if current_idx > 0 %}completed{% elif current_idx == 0 %}current{% endif %}">
+                                <div class="step-circle">{% if current_idx > 0 %}<i class="fa-solid fa-check"></i>{% else %}1{% endif %}</div>
+                                <div class="step-label">Pending</div>
+                            </div>
+                            <div class="step-item {% if current_idx > 1 %}completed{% elif current_idx == 1 %}current{% endif %}">
+                                <div class="step-circle">{% if current_idx > 1 %}<i class="fa-solid fa-check"></i>{% else %}2{% endif %}</div>
+                                <div class="step-label">Acknowledged</div>
+                            </div>
+                            <div class="step-item {% if current_idx > 2 %}completed{% elif current_idx == 2 %}current{% endif %}">
+                                <div class="step-circle">{% if current_idx > 2 %}<i class="fa-solid fa-check"></i>{% else %}3{% endif %}</div>
+                                <div class="step-label">In Action</div>
+                            </div>
+                            <div class="step-item {% if complaint.status|lower == 'resolved' %}completed current{% endif %}">
+                                <div class="step-circle">{% if complaint.status|lower == 'resolved' %}<i class="fa-solid fa-check"></i>{% else %}4{% endif %}</div>
+                                <div class="step-label">Resolved</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Countdown Timer -->
+                    <div class="timer-section">
+                        <h3 style="color: var(--navy); font-weight: 700;">Resolution Deadline Countdown</h3>
+                        <p style="font-size: 0.9rem; color: #718096; margin-bottom: 1.5rem;">Guaranteed initial action within 30 days of filing</p>
+                        <div class="timer-grid" id="countdown-timer">
+                            <div class="timer-box">
+                                <span class="timer-num" id="days">00</span>
+                                <span class="timer-label">Days</span>
+                            </div>
+                            <div class="timer-box">
+                                <span class="timer-num" id="hours">00</span>
+                                <span class="timer-label">Hours</span>
+                            </div>
+                            <div class="timer-box">
+                                <span class="timer-num" id="minutes">00</span>
+                                <span class="timer-label">Minutes</span>
+                            </div>
+                            <div class="timer-box">
+                                <span class="timer-num" id="seconds">00</span>
+                                <span class="timer-label">Seconds</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 4: NGO Officer Remarks -->
+                    <div class="remarks-container">
+                        <div class="remarks-header">
+                            <i class="fa-solid fa-comment-dots"></i> Latest NGO Officer Remarks
+                        </div>
+                        <p style="color: #2A4365; line-height: 1.6; font-style: italic; margin-bottom: 1rem;">
+                            {% if complaint.remarks %}
+                                "{{ complaint.remarks }}"
+                            {% else %}
+                                "Complaint has been successfully logged into the system. It is currently under preliminary review by the NGO Director. A field inspection will be scheduled shortly."
+                            {% endif %}
+                        </p>
+                        <div style="font-size: 0.75rem; color: #718096; font-weight: 600; border-top: 1px solid rgba(0,0,0,0.05); padding-top: 10px;">
+                            UPDATED ON: {{ (complaint.updated_at or complaint.filed_at).strftime('%d %b %Y, %I:%M %p') }}
+                        </div>
+                    </div>
+
+                    <!-- Section 5: Action Buttons -->
+                    <div class="action-buttons">
+                        {% if complaint.status|lower == 'resolved' %}
+                        <a href="{{ url_for('certificate', complaint_number=complaint.complaint_number) }}" class="btn btn-primary" style="background: var(--gold); border-color: var(--gold); color: var(--navy);">
+                            <i class="fa-solid fa-medal"></i> Claim Certificate
+                        </a>
+                        {% endif %}
+                        <a href="{{ url_for('receipt', complaint_number=complaint.complaint_number) }}" class="btn btn-secondary" style="background: #F8FAFC; color: var(--navy); border: 1px solid var(--border-color);">
+                            <i class="fa-solid fa-file-arrow-down"></i> Download Receipt
+                        </a>
+                        <a href="https://wa.me/?text=Tracking my water body complaint: {{ request.url }}" target="_blank" class="btn btn-whatsapp">
+                            <i class="fa-brands fa-whatsapp"></i> Share Status
+                        </a>
+                    </div>
+                </div>
+
+                <div id="deadline-data" data-deadline="{{ complaint.deadline.strftime('%Y-%m-%dT%H:%M:%S') }}"></div>
+
+            {% elif query %}
+                <!-- Error Card -->
+                <div class="error-card">
+                    <i class="fa-solid fa-circle-exclamation" style="font-size: 5rem; color: #E53E3E; margin-bottom: 2rem;"></i>
+                    <h2 style="color: #E53E3E; font-size: 2.2rem; margin-bottom: 1rem;">Complaint Not Found</h2>
+                    <p style="color: #718096; font-size: 1.1rem; max-width: 500px; margin: 0 auto;">
+                        We couldn't find any complaint registered with the ID <strong>{{ query }}</strong>. 
+                        Please double check the format (e.g., TN-WB-2025-XXXX) and try again.
+                    </p>
+                    <a href="{{ url_for('track') }}" class="btn btn-primary" style="margin-top: 2rem; padding: 1rem 3rem;">Clear and Retry</a>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Recent Activity Section -->
+        <div class="recent-section">
+            <h3 class="recent-title"><i class="fa-solid fa-clock-rotate-left"></i> Recently Resolved Complaints</h3>
+            <div class="recent-grid">
+                {% for rc in recent_resolved %}
+                <div class="recent-card">
+                    <h4>{{ rc.waterbody_name }}</h4>
+                    <div class="loc">{{ rc.district }}, Tamil Nadu</div>
+                    <div class="recent-meta">
+                        <span class="recent-date">Resolved {{ rc.resolved_at.strftime('%d %b %Y') if rc.resolved_at else 'Recently' }}</span>
+                        <span class="res-badge">Resolved</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Complaint ID Auto-formatter
+            const input = document.getElementById('complaint_input');
+            const form = document.querySelector('.search-card');
+            
+            input.addEventListener('input', function(e) {
+                let val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                
+                // Always start with TNWB if user typed something
+                if (val.length > 0 && !val.startsWith('TN')) val = 'TN' + val;
+                if (val.length > 2 && !val.startsWith('TNWB')) val = 'TNWB' + val.substring(2);
+                
+                let formatted = '';
+                if (val.length > 0) formatted = val.substring(0, 2); // TN
+                if (val.length > 2) formatted += '-' + val.substring(2, 4); // TN-WB
+                if (val.length > 4) formatted += '-' + val.substring(4, 8); // TN-WB-YYYY
+                if (val.length > 8) formatted += '-' + val.substring(8, 12); // TN-WB-YYYY-NNNN
+                
+                e.target.value = formatted;
+                
+                // Validation State
+                const regex = /^TN-WB-\d{4}-\d{4}$/;
+                if (regex.test(formatted)) {
+                    form.classList.add('valid');
+                    form.classList.remove('invalid');
+                } else {
+                    form.classList.remove('valid');
+                }
+            });
+
+            // Form Submit Animation
+            form.addEventListener('submit', function(e) {
+                const regex = /^TN-WB-\d{4}-\d{4}$/;
+                if (!regex.test(input.value)) {
+                    e.preventDefault();
+                    form.classList.add('invalid');
+                    setTimeout(() => form.classList.remove('invalid'), 500);
+                }
+            });
+
+            // Countdown Timer
+            const deadlineEl = document.getElementById('deadline-data');
+            if (deadlineEl) {
+                const deadlineDate = new Date(deadlineEl.getAttribute('data-deadline')).getTime();
+
+                const timer = setInterval(function() {
+                    const now = new Date().getTime();
+                    const distance = deadlineDate - now;
+
+                    if (distance < 0) {
+                        clearInterval(timer);
+                        document.getElementById('countdown-timer').innerHTML = "<h4 style='color: #E53E3E; font-weight: 800;'>DEADLINE EXCEEDED - URGENT ACTION REQUIRED</h4>";
+                        return;
+                    }
+
+                    const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                    const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                    const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+                    document.getElementById('days').innerText = days.toString().padStart(2, '0');
+                    document.getElementById('hours').innerText = hours.toString().padStart(2, '0');
+                    document.getElementById('minutes').innerText = minutes.toString().padStart(2, '0');
+                    document.getElementById('seconds').innerText = seconds.toString().padStart(2, '0');
+                }, 1000);
+            }
+        });
+    </script>
+{% endblock %}

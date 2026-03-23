@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Complaint Receipt | TANEER{% endblock %}
+
+{% block extra_css %}
+    <style>
+        .receipt-container {
+            max-width: 800px;
+            margin: 3rem auto;
+            background: white;
+            padding: 3rem;
+            border: 1px solid #E2E8F0;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            position: relative;
+        }
+        .receipt-header {
+            text-align: center;
+            border-bottom: 2px solid var(--navy);
+            padding-bottom: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .receipt-body {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        .data-item {
+            margin-bottom: 1.5rem;
+        }
+        .data-label {
+            font-size: 0.75rem;
+            color: #718096;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .data-value {
+            font-size: 1rem;
+            color: var(--navy);
+            font-weight: 600;
+        }
+        .official-seal {
+            border: 2px dashed #CBD5E0;
+            width: 150px;
+            height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #CBD5E0;
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin: 2rem auto;
+        }
+        <!-- In <head> add this CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- Replace your QR div with this -->
+<div id="qr-code-box"></div>
+
+<!-- In your script section add -->
+<script>
+new QRCode(document.getElementById("qr-code-box"), {
+    text: "http://127.0.0.1:5000/track/{{ complaint.complaint_number }}",
+    width: 120,
+    height: 120,
+    colorDark: "#002366",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.H
+});
+</script>
+        .deadline-box {
+            grid-column: 1 / -1;
+            background: #FFF5F5;
+            border: 1px solid #FEB2B2;
+            padding: 1.5rem;
+            text-align: center;
+            margin-top: 1rem;
+        }
+        @media print {
+            .gov-top-bar, .main-header, .nav-menu, .main-footer, .no-print, #taneer-chatbot {
+                display: none !important;
+            }
+            .receipt-container {
+                box-shadow: none;
+                border: none;
+                margin: 0;
+                width: 100%;
+            }
+            body { background: white; }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <header class="premium-hero no-print">
+        <div class="premium-overlay"></div>
+        <div class="container">
+            <h1>Complaint Receipt</h1>
+            <p>Official Academic/Civic Record of Filing</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="receipt-container" id="printable-receipt">
+            <div class="receipt-header">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TANEER Logo" style="height: 60px; margin-bottom: 1rem;">
+                <h2 style="color: var(--navy); margin-bottom: 0.5rem;">TANEER OPEN SOURCE PLATFORM</h2>
+                <h3 style="color: var(--gold); font-size: 1.1rem;">ACKNOWLEDGEMENT OF COMPLAINT FILING</h3>
+            </div>
+
+            <div class="receipt-body">
+                <div class="data-item">
+                    <div class="data-label">Complaint Number</div>
+                    <div class="data-value" style="font-size: 1.5rem; color: var(--gold);">{{ complaint.complaint_number }}</div>
+                </div>
+                <div class="data-item" style="text-align: right;">
+                    <div class="data-label">Filing Date</div>
+                    <div class="data-value">{{ complaint.filed_at.strftime('%d %B %Y %I:%M %p') }}</div>
+                </div>
+
+                <div class="data-item">
+                    <div class="data-label">Water Body Name</div>
+                    <div class="data-value">{{ complaint.waterbody_name }}</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Location (District / Taluk)</div>
+                    <div class="data-value">{{ complaint.district }} / {{ complaint.taluk }}</div>
+                </div>
+
+                <div class="data-item">
+                    <div class="data-label">Reporter Name</div>
+                    <div class="data-value">{{ complaint.complainant_name }}</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Aadhaar (Last 4 digits)</div>
+                    <div class="data-value">XXXX-XXXX-{{ complaint.complainant_aadhaar[-4:] if complaint.complainant_aadhaar else 'N/A' }}</div>
+                </div>
+
+                <div class="data-item">
+                    <div class="data-label">Encroachment Type</div>
+                    <div class="data-value">{{ complaint.encroachment_type }}</div>
+                </div>
+                <div class="data-item" style="display: flex; justify-content: flex-end;">
+                    <div class="qr-placeholder">
+                        <i class="fa-solid fa-qrcode" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                        SECURE VERIFICATION
+                    </div>
+                </div>
+
+                <div class="deadline-box">
+                    <div style="font-weight: 800; color: #C53030; font-size: 1.2rem; margin-bottom: 0.5rem;">TANEER NGO GUARANTEE</div>
+                    <p style="font-size: 0.9rem; color: #742A2A;">A response or status update is guaranteed by TANEER NGO by <strong>{{ complaint.deadline.strftime('%d %B %Y') }}</strong>.</p>
+                </div>
+            </div>
+
+            <div class="official-seal">
+                NGO OFFICIAL SEAL<br>PORTAL GENERATED<br>E-COPY
+            </div>
+
+            <p style="font-size: 0.75rem; text-align: center; color: #718096; margin-top: 2rem;">
+                This is a computer-generated acknowledgement and does not require a physical signature. <br>
+                For any queries, please call the TANEER Helpline 1800-425-0101.
+            </p>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 5rem;" class="no-print">
+            <button onclick="window.print()" class="btn btn-secondary btn-lg" style="padding: 1rem 3rem;">
+                <i class="fa-solid fa-print"></i> Print Receipt
+            </button>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-navy btn-lg" style="margin-left: 1rem;">Back to Home</a>
+        </div>
+    </main>
+{% endblock %}

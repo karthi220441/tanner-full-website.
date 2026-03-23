@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}File Complaint | TANEER{% endblock %}
+
+{% block extra_css %}
+    <style>
+        .guarantee-badge {
+            background: #EBF8FF;
+            border: 1px dashed var(--navy);
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            color: var(--navy);
+            font-weight: 700;
+        }
+        .upload-area {
+            border: 2px dashed #CBD5E0;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .upload-area:hover {
+            border-color: var(--navy);
+            background: #F7FAFC;
+        }
+        #preview-container {
+            position: relative;
+            display: inline-block;
+            margin-top: 1rem;
+            display: none;
+        }
+        #preview-img {
+            max-width: 200px;
+            border: 1px solid var(--border-color);
+        }
+        .remove-btn {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #E53E3E;
+            color: white;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .aadhaar-status {
+            display: none;
+            color: #38A169;
+            margin-left: 0.5rem;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <header class="premium-hero">
+        <div class="premium-overlay"></div>
+        <div class="container mobile-padding">
+            <h1>File a Complaint</h1>
+            <p>Secure Water Body Encroachment Reporting</p>
+        </div>
+    </header>
+
+    <main class="container" style="padding: 3rem 0;">
+        <div class="guarantee-badge">
+            <i class="fa-solid fa-shield-check" style="font-size: 2rem;"></i>
+            <div>
+                30-DAY RESPONSE GUARANTEE
+                <div style="font-size: 0.8rem; font-weight: 400; opacity: 0.8;">TANEER NGO guarantees an initial response and status update within 30 days of filing.</div>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <form action="{{ url_for('report') }}" method="POST" enctype="multipart/form-data">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Water Body Name</label>
+                        <input type="text" name="waterbody_name" placeholder="e.g. Chembarambakkam Lake" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Water Body Type</label>
+                        <select name="waterbody_type" required>
+                            <option value="">Select Type</option>
+                            {% for type in waterbody_types %}
+                            <option value="{{ type }}">{{ type }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>District</label>
+                        <select name="district" required>
+                            <option value="">Select District</option>
+                            {% for dist in districts %}
+                            <option value="{{ dist }}">{{ dist }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Taluk</label>
+                        <input type="text" name="taluk" placeholder="Enter Taluk" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Village</label>
+                        <input type="text" name="village" placeholder="Enter Village" required>
+                    </div>
+                    <div class="form-group">
+                        <label>GPS Location</label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="location-input" name="location" placeholder="Lat, Long" required>
+                            <button type="button" class="btn btn-primary" onclick="detectLocation()" style="padding: 0 1rem; text-transform: none;"><i class="fa-solid fa-location-crosshairs"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Survey Number (Optional)</label>
+                        <input type="text" name="survey_number" placeholder="Enter Survey No.">
+                    </div>
+                    <div class="form-group">
+                        <label>Estimated Area (Optional)</label>
+                        <input type="text" name="estimated_area" placeholder="e.g. 0.5 Acres">
+                    </div>
+                    <div class="form-group">
+                        <label>Encroachment Type</label>
+                        <select name="encroachment_type" required>
+                            <option value="">Select Type</option>
+                            {% for type in encroachment_types %}
+                            <option value="{{ type }}">{{ type }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Severity Level</label>
+                        <div style="display: flex; gap: 2rem; padding-top: 0.5rem;">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
+                                <input type="radio" name="severity" value="Low" checked style="width: auto;"> Low
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
+                                <input type="radio" name="severity" value="Medium" style="width: auto;"> Medium
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
+                                <input type="radio" name="severity" value="High" style="width: auto;"> High
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group full">
+                        <label>Description</label>
+                        <textarea name="description" rows="4" placeholder="Provide detailed description of the encroachment..." required></textarea>
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Photo Evidence</label>
+                        <div class="upload-area" onclick="document.getElementById('photo-input').click()">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2rem; color: var(--navy); margin-bottom: 1rem;"></i>
+                            <p>Click to upload or drag & drop photo evidence</p>
+                            <input type="file" id="photo-input" name="photo" accept="image/*" style="display: none;" onchange="previewImage(event)">
+                            <div id="preview-container">
+                                <img id="preview-img">
+                                <div class="remove-btn" onclick="removeImage(event)"><i class="fa-solid fa-xmark"></i></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Reporter Name</label>
+                        <input type="text" name="complainant_name" placeholder="Enter your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number</label>
+                        <input type="tel" name="complainant_phone" placeholder="Enter 10-digit mobile number" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Aadhaar Number <span id="aadhaar-check" class="aadhaar-status"><i class="fa-solid fa-circle-check"></i></span></label>
+                        <input type="text" id="aadhaar-input" name="complainant_aadhaar" placeholder="XXXX-XXXX-XXXX" maxlength="14" required>
+                    </div>
+                    <div class="form-group full">
+                        <label>Postal Address</label>
+                        <textarea name="complainant_address" rows="2" placeholder="Enter your complete address" required></textarea>
+                    </div>
+                    <div class="form-group full">
+                        <label>Email ID</label>
+                        <input type="email" name="complainant_email" placeholder="Enter email address">
+                    </div>
+                </div>
+
+                <div style="margin-top: 2rem; display: flex; justify-content: flex-end;">
+                    <button type="submit" class="btn btn-primary" style="padding: 1rem 4rem;">Submit Complaint</button>
+                </div>
+            </form>
+        </div>
+    </main>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        function detectLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    document.getElementById('location-input').value = 
+                        position.coords.latitude.toFixed(6) + ", " + position.coords.longitude.toFixed(6);
+                });
+            } else {
+                alert("Geolocation is not supported by this browser.");
+            }
+        }
+
+        function previewImage(event) {
+            const reader = new FileReader();
+            reader.onload = function(){
+                const container = document.getElementById('preview-container');
+                const output = document.getElementById('preview-img');
+                output.src = reader.result;
+                container.style.display = 'inline-block';
+            };
+            if (event.target.files[0]) {
+                reader.readAsDataURL(event.target.files[0]);
+            }
+        }
+
+        function removeImage(event) {
+            event.stopPropagation();
+            const input = document.getElementById('photo-input');
+            const container = document.getElementById('preview-container');
+            const output = document.getElementById('preview-img');
+            input.value = "";
+            output.src = "";
+            container.style.display = 'none';
+        }
+
+        const aadhaarInput = document.getElementById('aadhaar-input');
+        const aadhaarCheck = document.getElementById('aadhaar-check');
+
+        aadhaarInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length > 12) value = value.slice(0, 12);
+            
+            let formatted = "";
+            for (let i = 0; i < value.length; i++) {
+                if (i > 0 && i % 4 === 0) formatted += "-";
+                formatted += value[i];
+            }
+            e.target.value = formatted;
+
+            if (value.length === 12) {
+                aadhaarCheck.style.display = 'inline';
+                aadhaarInput.style.borderColor = '#38A169';
+            } else {
+                aadhaarCheck.style.display = 'none';
+                aadhaarInput.style.borderColor = '#CBD5E0';
+            }
+        });
+    </script>
+{% endblock %}

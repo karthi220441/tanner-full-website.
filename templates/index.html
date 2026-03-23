@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}TANEER | Open Source Water Body Protection Platform{% endblock %}
+
+{% block content %}
+    <!-- Hero Section -->
+    <section class="premium-hero" style="text-align: left; padding: 8rem 0;">
+        <div class="premium-overlay"></div>
+        <div class="container hero-content" style="position: relative; z-index: 10;">
+            <h1 style="font-size: 4rem;">Protecting India's <br>Water Bodies</h1>
+            <p style="font-size: 1.3rem; color: white; text-transform: none; letter-spacing: normal; opacity: 0.9; margin-top: 1.5rem;">TANEER is an open source civic platform driven by NGOs and citizens to protect water bodies across India. We guarantee a rapid response and status update within 30 days.</p>
+        </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section class="how-it-works">
+        <div class="container">
+            <h2 class="ngo-title" style="color: var(--navy); font-size: 2.2rem;">How It Works</h2>
+            <div class="steps-grid">
+                <div class="step-item">
+                    <div class="step-circle">1</div>
+                    <h3>Report</h3>
+                    <p>File a detailed complaint with photo evidence and GPS location.</p>
+                </div>
+                <div class="step-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="step-item">
+                    <div class="step-circle">2</div>
+                    <h3>Track</h3>
+                    <p>Monitor real-time progress of your complaint with unique ID.</p>
+                </div>
+                <div class="step-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="step-item">
+                    <div class="step-circle">3</div>
+                    <h3>Resolve</h3>
+                    <p>NGO Director escalation ensures rapid field inspection within 30 days.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="container">
+        <!-- Stat Cards -->
+        <section class="stats-container">
+            <div class="stat-card">
+                <div class="stat-number" data-target="{{ total or 0 }}">{{ total or 0 }}</div>
+                <div class="stat-label">Total Complaints</div>
+            </div>
+            <div class="stat-card pending">
+                <div class="stat-number" data-target="{{ pending or 0 }}">{{ pending or 0 }}</div>
+                <div class="stat-label">Pending</div>
+            </div>
+            <div class="stat-card in-action">
+                <div class="stat-number" data-target="{{ (acknowledged or 0) + (in_action or 0) }}">{{ (acknowledged or 0) + (in_action or 0) }}</div>
+                <div class="stat-label">In Action</div>
+            </div>
+            <div class="stat-card resolved">
+                <div class="stat-number" data-target="{{ resolved or 0 }}">{{ resolved or 0 }}</div>
+                <div class="stat-label">Resolved</div>
+            </div>
+        </section>
+
+        <!-- CTA Section -->
+        <section style="text-align: center; padding: 4rem 0; background: var(--light-gray); margin-bottom: 3rem;">
+            <h2 style="font-size: 2rem; color: var(--navy); margin-bottom: 1rem;">Protect Our Water Bodies</h2>
+            <p style="max-width: 600px; margin: 0 auto 2rem; color: #4A5568;">Report any illegal encroachment, waste dumping, or construction activities on local lakes, ponds, and rivers.</p>
+            <div style="display: flex; gap: 1rem; justify-content: center;">
+                <a href="{{ url_for('report') }}" class="btn btn-primary btn-lg">Protect Your Waterbody Now</a>
+            </div>
+        </section>
+
+        <!-- Recent Complaints -->
+        <section style="margin-bottom: 4rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 class="ngo-title" style="color: var(--navy);">Recent Complaints</h2>
+                <a href="{{ url_for('track') }}" style="color: var(--navy); font-weight: 700;">View All →</a>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Complaint ID</th>
+                            <th>Water Body</th>
+                            <th>District</th>
+                            <th>Status</th>
+                            <th>Filed Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in recent %}
+                        <tr>
+                            <td style="font-weight: 700; color: var(--navy);">{{ c.complaint_number }}</td>
+                            <td>{{ c.waterbody_name }}</td>
+                            <td>{{ c.district }}</td>
+                            <td>
+                                <span class="badge badge-{{ c.status.lower().replace(' ', '-') }}">
+                                    {{ c.status }}
+                                </span>
+                            </td>
+                            <td>{{ c.filed_at.strftime('%d %b %Y') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // Animated counters
+        const counters = document.querySelectorAll('.stat-number');
+        counters.forEach(counter => {
+            const target = +counter.getAttribute('data-target');
+            const duration = 1500;
+            const step = target / (duration / 16);
+            
+            let current = 0;
+            const updateCount = () => {
+                current += step;
+                if (current < target) {
+                    counter.innerText = Math.floor(current);
+                    requestAnimationFrame(updateCount);
+                } else {
+                    counter.innerText = target;
+                }
+            };
+            updateCount();
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TANEER — Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #003087;
+    --gold: #C8A84B;
+    --light: #F5F7FA;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--light);
+    color: #333;
+  }
+
+  /* HEADER */
+  .page-header {
+    position: relative;
+    padding: 3rem 2rem;
+    background: url('/static/img/chembarambakkam_lake.jpg') center/cover no-repeat;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .premium-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(0, 48, 135, 0.95) 0%, rgba(0, 48, 135, 0.7) 100%);
+    z-index: 1;
+  }
+
+  .header-content-inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .page-header h1 {
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .page-header p {
+    font-size: 13px;
+    opacity: 0.7;
+    margin-top: 4px;
+  }
+
+  .back-btn {
+    background: rgba(255,255,255,0.15);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px 20px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+
+  .back-btn:hover { background: rgba(255,255,255,0.25); }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 24px;
+  }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .kpi-card {
+    background: white;
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    border-top: 4px solid var(--navy);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kpi-card::after {
+    content: '';
+    position: absolute;
+    bottom: -20px;
+    right: -20px;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(0,48,135,0.05);
+  }
+
+  .kpi-card.gold { border-top-color: var(--gold); }
+  .kpi-card.green { border-top-color: #27ae60; }
+  .kpi-card.red { border-top-color: #e74c3c; }
+
+  .kpi-icon { font-size: 28px; margin-bottom: 10px; }
+
+  .kpi-num {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1;
+  }
+
+  .kpi-card.gold .kpi-num { color: var(--gold); }
+  .kpi-card.green .kpi-num { color: #27ae60; }
+  .kpi-card.red .kpi-num { color: #e74c3c; }
+
+  .kpi-label {
+    font-size: 12px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 6px;
+  }
+
+  /* CHARTS GRID */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .chart-card {
+    background: white;
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+
+  .chart-card.full { grid-column: 1 / -1; }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .chart-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--navy);
+  }
+
+  .chart-badge {
+    background: var(--light);
+    color: var(--navy);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 280px;
+  }
+
+  .chart-wrap.tall { height: 340px; }
+
+  /* RESOLUTION METER */
+  .resolution-wrap {
+    margin-top: 16px;
+  }
+
+  .resolution-bar-bg {
+    background: #f0f0f0;
+    border-radius: 50px;
+    height: 24px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+
+  .resolution-bar-fill {
+    height: 100%;
+    border-radius: 50px;
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    display: flex;
+    align-items: center;
+    padding-left: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: white;
+    transition: width 1.5s ease;
+  }
+
+  .resolution-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #888;
+    margin-top: 4px;
+  }
+
+  /* TOP DISTRICTS TABLE */
+  .district-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+  }
+
+  .district-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #888;
+    border-bottom: 2px solid #f0f0f0;
+  }
+
+  .district-table td {
+    padding: 12px 14px;
+    font-size: 14px;
+    border-bottom: 1px solid #f5f5f5;
+  }
+
+  .district-table tr:hover td { background: #fafbff; }
+
+  .rank-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: white;
+  }
+
+  .mini-bar-wrap {
+    background: #f0f0f0;
+    border-radius: 50px;
+    height: 8px;
+    width: 120px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 50px;
+    background: linear-gradient(90deg, var(--navy), #0057b8);
+  }
+
+  /* NAV LINK */
+  .nav-link {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--navy);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* EXPORT BTN */
+  .export-btn {
+    background: var(--gold);
+    color: white;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .export-btn:hover { background: #b8963b; transform: translateY(-1px); }
+
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .chart-card.full { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="page-header">
+  <div class="premium-overlay"></div>
+  <div class="header-content-inner">
+    <div style="display: flex; align-items: center;">
+      <div style="background: white; padding: 6px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 15px; border: 1px solid rgba(255,255,255,0.2); width: 54px; height: 54px;">
+          <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TANEER Logo" style="height: 100%; width: auto; object-fit: contain;">
+      </div>
+      <div>
+          <h1 style="color: white; font-size: 2rem;">Analytics Dashboard</h1>
+          <p style="color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">Platform-wide water body protection data</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <button class="export-btn" onclick="window.print()">Export PDF</button>
+      <a href="{{ url_for('admin') }}" class="back-btn">← Dashboard</a>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-num">{{ total }}</div>
+      <div class="kpi-label">Total Complaints</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-num">{{ resolved }}</div>
+      <div class="kpi-label">Resolved Cases</div>
+    </div>
+    <div class="kpi-card gold">
+      <div class="kpi-num">{{ resolution_rate }}%</div>
+      <div class="kpi-label">Resolution Rate</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-num" id="overdue-count">0</div>
+      <div class="kpi-label">Overdue Cases</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Bar + Pie -->
+  <div class="charts-grid">
+
+    <!-- District Bar Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">District-wise Complaints</div>
+        <span class="chart-badge">Bar Chart</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="districtChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Encroachment Type Pie -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Encroachment Types</div>
+        <span class="chart-badge">Pie Chart</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="typeChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Monthly Trend -->
+    <div class="chart-card full">
+      <div class="chart-header">
+        <div class="chart-title">Monthly Complaint Trend</div>
+        <span class="chart-badge">Line Chart</span>
+      </div>
+      <div class="chart-wrap tall">
+        <canvas id="monthChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Status Doughnut -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Status Breakdown</div>
+        <span class="chart-badge">Doughnut</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Resolution Rate -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Resolution Rate</div>
+        <span class="chart-badge">Progress</span>
+      </div>
+      <div class="resolution-wrap">
+        <div style="font-size:48px;font-weight:800;color:#27ae60;text-align:center;margin:20px 0;">
+          {{ resolution_rate }}%
+        </div>
+        <div class="resolution-bar-bg">
+          <div class="resolution-bar-fill" id="res-bar" style="width:0%">
+            {{ resolution_rate }}%
+          </div>
+        </div>
+        <div class="resolution-labels">
+          <span>0%</span>
+          <span>Target: 100%</span>
+        </div>
+        <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
+          <div style="background:#eafaf1;border-radius:10px;padding:14px;">
+            <div style="font-size:22px;font-weight:800;color:#27ae60;">{{ resolved }}</div>
+            <div style="font-size:11px;color:#888;margin-top:2px;">RESOLVED</div>
+          </div>
+          <div style="background:#fef9e7;border-radius:10px;padding:14px;">
+            <div style="font-size:22px;font-weight:800;color:var(--gold);">{{ total - resolved }}</div>
+            <div style="font-size:11px;color:#888;margin-top:2px;">PENDING/ACTIVE</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TOP DISTRICTS TABLE -->
+  <div class="chart-card" style="margin-bottom:20px;">
+    <div class="chart-header">
+      <div class="chart-title">Top Districts by Complaints</div>
+      <span class="chart-badge">Rankings</span>
+    </div>
+    <table class="district-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>District</th>
+          <th>Complaints</th>
+          <th>Volume</th>
+        </tr>
+      </thead>
+      <tbody id="district-table-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  // Data from Flask
+  const districtLabels = {{ district_labels | default([]) | safe }};
+  const districtValues = {{ district_values | default([]) | safe }};
+  const monthLabels    = {{ month_labels | default([]) | safe }};
+  const monthValues    = {{ month_values | default([]) | safe }};
+  const typeLabels     = {{ type_labels | default([]) | safe }};
+  const typeValues     = {{ type_values | default([]) | safe }};
+  const statusLabels   = {{ status_labels | default([]) | safe }};
+  const statusValues   = {{ status_values | default([]) | safe }};
+
+  const NAVY  = '#003087';
+  const GOLD  = '#C8A84B';
+  const TEAL  = '#0D9488';
+  const CORAL = '#FF6B35';
+
+  const chartDefaults = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { font: { family: 'Segoe UI', size: 12 }, color: '#555' } }
+    }
+  };
+
+  // 1. District Bar Chart
+  new Chart(document.getElementById('districtChart'), {
+    type: 'bar',
+    data: {
+      labels: districtLabels,
+      datasets: [{
+        label: 'Complaints',
+        data: districtValues,
+        backgroundColor: districtValues.map((_, i) =>
+          i === 0 ? CORAL : i === 1 ? GOLD : `rgba(0,48,135,${0.9 - i * 0.08})`),
+        borderRadius: 8,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#f0f0f0' }, ticks: { color: '#888' } },
+        x: { grid: { display: false }, ticks: { color: '#555', maxRotation: 45 } }
+      },
+      plugins: { ...chartDefaults.plugins, legend: { display: false } }
+    }
+  });
+
+  // 2. Type Pie Chart
+  new Chart(document.getElementById('typeChart'), {
+    type: 'pie',
+    data: {
+      labels: typeLabels,
+      datasets: [{
+        data: typeValues,
+        backgroundColor: [NAVY, GOLD, TEAL, CORAL, '#7c3aed', '#0891b2'],
+        borderWidth: 3,
+        borderColor: 'white',
+        hoverOffset: 12
+      }]
+    },
+    options: { ...chartDefaults }
+  });
+
+  // 3. Monthly Line Chart
+  new Chart(document.getElementById('monthChart'), {
+    type: 'line',
+    data: {
+      labels: monthLabels,
+      datasets: [{
+        label: 'Complaints Filed',
+        data: monthValues,
+        borderColor: NAVY,
+        backgroundColor: 'rgba(0,48,135,0.08)',
+        borderWidth: 3,
+        pointBackgroundColor: GOLD,
+        pointBorderColor: NAVY,
+        pointRadius: 6,
+        pointHoverRadius: 9,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#f0f0f0' }, ticks: { color: '#888' } },
+        x: { grid: { display: false }, ticks: { color: '#555' } }
+      }
+    }
+  });
+
+  // 4. Status Doughnut
+  const statusColors = {
+    'Pending': CORAL, 'Acknowledged': GOLD,
+    'In Action': TEAL, 'Resolved': '#27ae60',
+    'Escalated': '#7c3aed', 'Rejected': '#e74c3c'
+  };
+
+  new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+      labels: statusLabels,
+      datasets: [{
+        data: statusValues,
+        backgroundColor: statusLabels.map(s => statusColors[s] || NAVY),
+        borderWidth: 3,
+        borderColor: 'white',
+        hoverOffset: 10
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      cutout: '65%',
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } }
+      }
+    }
+  });
+
+  // Resolution bar animation
+  setTimeout(() => {
+    document.getElementById('res-bar').style.width = '{{ resolution_rate }}%';
+  }, 500);
+
+  // District rankings table
+  const pairs = districtLabels.map((l, i) => ({ label: l, value: districtValues[i] }));
+  pairs.sort((a, b) => b.value - a.value);
+  const maxVal = pairs[0]?.value || 1;
+  const rankColors = ['#FFD700', '#C0C0C0', '#CD7F32'];
+  const tbody = document.getElementById('district-table-body');
+
+  pairs.slice(0, 8).forEach((d, i) => {
+    const pct = Math.round((d.value / maxVal) * 100);
+    tbody.innerHTML += `
+      <tr>
+        <td>
+          <div class="rank-badge" style="background:${rankColors[i] || NAVY}">
+            ${i + 1}
+          </div>
+        </td>
+        <td style="font-weight:700;color:var(--navy);">${d.label}</td>
+        <td style="font-weight:800;font-size:18px;">${d.value}</td>
+        <td>
+          <div class="mini-bar-wrap">
+            <div class="mini-bar-fill" style="width:${pct}%"></div>
+          </div>
+          <span style="font-size:12px;color:#888;margin-left:8px;">${pct}%</span>
+        </td>
+      </tr>`;
+  });
+</script>
+</body>
+</html>
